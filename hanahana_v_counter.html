@@ -25,7 +25,7 @@ button{border:0;border-radius:6px;background:#303966;color:#fff;font:700 15px sy
 button:active{background:#e0336b}
 .games{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 input{width:100%;font-size:17px;padding:2px 4px;background:#080b1a;color:#fff;border:1px solid #47518a;border-radius:6px}
-.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
 .row{display:grid;grid-template-columns:20px 1fr 46px;gap:4px;align-items:center;font-weight:700}
 .bar{height:14px;background:#080b1a;border-radius:3px;overflow:hidden}
 .bar i{display:block;height:100%;background:#e0336b}
@@ -39,6 +39,11 @@ input{width:100%;font-size:17px;padding:2px 4px;background:#080b1a;color:#fff;bo
 .plus{background:#4652a0;font-size:18px}
 details label{display:block;margin-top:3px}
 @media (orientation:portrait){body{flex-direction:column}aside{width:100%}main{grid-template-columns:repeat(3,1fr);grid-template-rows:none}}
+select{font-size:14px;background:#080b1a;color:#fff;border:1px solid #47518a;border-radius:6px;padding:2px}
+#bigbell{grid-column:span 2;font-size:24px;background:#e0336b}
+.flash{animation:flash 1s ease-out}
+@keyframes flash{from{background-color:#dfe5ff;filter:brightness(1.8)}}
+@media (orientation:portrait){#bigbell{grid-column:1/-1;min-height:64px}}
 </style>
 </head>
 <body>
@@ -49,6 +54,7 @@ details label{display:block;margin-top:3px}
   </div>
   <div class="steps" id="steps"></div>
   <div id="total"></div>
+  <label>確定 <select id="min"><option value="1">指定なし</option><option value="2">設定2以上</option><option value="3">設定3以上</option><option value="4">設定4以上</option><option value="5">設定V</option></select></label>
   <div id="result"></div>
   <button id="show">設定差一覧・近い設定</button>
   <div id="msg"></div>
@@ -78,7 +84,7 @@ SIDE.forEach(k=>NAME[k]='サイドランプ'+COL[k][0]);LAMP.forEach(k=>NAME[k]=
 const LAYOUT=['big','reg','bell','bsui','rsui','#サイドランプ',...SIDE,'#BIG後ハイビスカスランプ',...LAMP,'retro','target','hazure'];
 const ITEMS=LAYOUT.filter(k=>k[0]!=='#');
 const KEY='newking-hanahana-v';
-const fresh=()=>({start:0,now:0,bg:14,rg:10,c:{}});
+const fresh=()=>({start:0,now:0,min:1,bg:14,rg:10,c:{}});
 let d=fresh(),saveError=false;
 try{d=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY)))}catch(e){saveError=true}
 const $=id=>document.getElementById(id), n=k=>d.c[k]||0;
@@ -92,21 +98,29 @@ LAYOUT.forEach(k=>{
   e.innerHTML=`<p>${col?'':name}<span id="r_${k}"></span></p><output id="v_${k}">0</output><div><button aria-label="${name}を1減らす">−1</button><button class="plus" aria-label="${name}を1増やす">+1</button></div>`;
   if(col){const h=e.querySelector('p');h.className='col';h.style.background=col}
   const [minus,plus]=e.querySelectorAll('button');
-  minus.onclick=()=>{d.c[k]=Math.max(0,n(k)-1);update()};
-  plus.onclick=()=>{d.c[k]=n(k)+1;navigator.vibrate&&navigator.vibrate(15);update()};
+  e.id='c_'+k;
+  minus.onclick=()=>{d.c[k]=Math.max(0,n(k)-1);flash(e);update()};
+  plus.onclick=()=>{d.c[k]=n(k)+1;flash(e);update()};
   $('grid').appendChild(e);
 });
-[100,50,10,1,-100,-50,-10,-1].forEach(v=>{
+[100,10,1,-100,-10,-1].forEach(v=>{
   const b=document.createElement('button');b.textContent=(v>0?'+':'−')+Math.abs(v);
   b.onclick=()=>{d.now=Math.max(0,d.now+v);update()};$('steps').appendChild(b);
 });
 ['start','now','bg','rg'].forEach(k=>$(k).oninput=()=>{d[k]=Math.max(0,parseInt($(k).value)||0);update(k)});
+
+const bell=document.createElement('button');bell.id='bigbell';bell.textContent='ベル +1';
+bell.onclick=()=>{d.c.bell=n('bell')+1;flash(bell);flash($('c_bell'));update()};$('grid').appendChild(bell);
+$('min').onchange=()=>{d.min=+$('min').value;update()};
 
 let armed=0;
 $('reset').onclick=()=>{
   if(!armed){$('reset').textContent='もう一度押すと消去';armed=setTimeout(()=>{armed=0;$('reset').textContent='全データをリセット'},3000);return}
   clearTimeout(armed);armed=0;$('reset').textContent='全データをリセット';d=fresh();update();
 };
+
+// 押した場所を明るくして約1秒で戻す
+function flash(e){e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash')}
 
 function estimate(G){
   const warn=[];
@@ -132,13 +146,14 @@ function estimate(G){
     LAMP.forEach(k=>ll[i]+=n(k)*Math.log(1/P[k][i]));
     ll[i]+=(trials-lit)*Math.log(1-any);
   }}
-  const max=Math.max(...ll),w=ll.map(v=>Math.exp(v-max)),sum=w.reduce((a,b)=>a+b);
-  return {pct:used?w.map(v=>v/sum*100):null,warn};
+  const low=(d.min||1)-1,max=Math.max(...ll.slice(low)),w=ll.map((v,i)=>i<low?0:Math.exp(v-max)),sum=w.reduce((a,b)=>a+b);
+  return {pct:used||low?w.map(v=>v/sum*100):null,warn};
 }
 
 function update(typing){
   save();
   const G=Math.max(0,d.now-d.start);
+  $('min').value=d.min||1;
   ['start','now','bg','rg'].forEach(k=>{if(k!==typing)$(k).value=d[k]});
   const sideSum=SIDE.reduce((a,k)=>a+n(k),0);
   const base={big:G,reg:G,bell:G,bsui:n('big')*d.bg,hazure:n('big')*d.bg,rsui:n('reg')*d.rg,retro:n('target')};
@@ -175,9 +190,10 @@ function table(){
   ITEMS.filter(k=>k!=='target').forEach(k=>{
     if(SIDE.includes(k))h+=row(NAME[k],n(k),side,P[k],true);
     else if(LAMP.includes(k)){
+      if(k==='lb')h+=row('BIG後ランプ合算',lit,big,S.map((_,i)=>1/LAMP.reduce((a,c)=>a+1/P[c][i],0)));
       h+=row(NAME[k],n(k),big,P[k]);
-      if(k==='ln')h+=row('BIG後ランプ合算',lit,big,S.map((_,i)=>1/LAMP.reduce((a,c)=>a+1/P[c][i],0)));
     }else h+=row(NAME[k],n(k),trials[k],P[k]);
+    if(k==='reg')h+=row('合算',big+n('reg'),G,S.map((_,i)=>1/(1/P.big[i]+1/P.reg[i])));
   });
   $('table').innerHTML=h+'</table>';
 }
