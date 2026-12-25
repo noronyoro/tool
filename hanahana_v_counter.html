@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ニューキングハナハナV カウンター</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+input{-webkit-user-select:text;user-select:text}
+body{background:#10142b;color:#f4f2ff;font-family:system-ui,sans-serif;display:flex;gap:6px;min-height:100dvh;
+padding:6px max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+aside{width:28%;min-width:200px;display:flex;flex-direction:column;gap:4px;font-size:12px}
+main{flex:1;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:1fr auto 1fr auto 1fr 1fr;gap:3px}
+h2{grid-column:1/-1;font-size:11px;line-height:14px;display:flex;gap:10px}
+.c p.col{justify-content:center;border-radius:4px;min-height:15px}
+.c p.col span{color:#000;font-size:11px;font-weight:700}
+#ov{position:fixed;inset:0;background:#10142b;overflow:auto;padding:8px max(8px,env(safe-area-inset-right)) 8px max(8px,env(safe-area-inset-left));z-index:2}
+#ov[hidden]{display:none}
+#ov button{position:sticky;top:0;width:100%}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+td,th{border-bottom:1px solid #303966;padding:3px;text-align:right;white-space:nowrap}
+td:first-child,th:first-child{text-align:left}
+td.near{background:#e0336b;font-weight:700}
+button{border:0;border-radius:6px;background:#303966;color:#fff;font:700 15px system-ui;min-height:30px}
+button:active{background:#e0336b}
+.games{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+input{width:100%;font-size:17px;padding:2px 4px;background:#080b1a;color:#fff;border:1px solid #47518a;border-radius:6px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+.row{display:grid;grid-template-columns:20px 1fr 46px;gap:4px;align-items:center;font-weight:700}
+.bar{height:14px;background:#080b1a;border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:#e0336b}
+.row b{text-align:right}
+#msg{color:#ffd36b;font-size:11px}
+.c{min-height:74px;background:#1d2347;border-radius:8px;padding:2px 3px 3px;display:flex;flex-direction:column;gap:2px}
+.c p{display:flex;justify-content:space-between;font-size:11px;white-space:nowrap;overflow:hidden}
+.c p span{color:#aab2e0;font-size:10px}
+.c output{font:800 22px/1 system-ui;text-align:center}
+.c div{display:grid;grid-template-columns:1fr 2fr;gap:3px;flex:1}
+.plus{background:#4652a0;font-size:18px}
+details label{display:block;margin-top:3px}
+@media (orientation:portrait){body{flex-direction:column}aside{width:100%}main{grid-template-columns:repeat(3,1fr);grid-template-rows:none}}
+</style>
+</head>
+<body>
+<aside>
+  <div class="games">
+    <label>開始G<input id="start" type="number" inputmode="numeric" min="0"></label>
+    <label>現在G<input id="now" type="number" inputmode="numeric" min="0"></label>
+  </div>
+  <div class="steps" id="steps"></div>
+  <div id="total"></div>
+  <div id="result"></div>
+  <button id="show">設定差一覧・近い設定</button>
+  <div id="msg"></div>
+  <details>
+    <summary>設定・リセット</summary>
+    <label>BIG1回の判定G<input id="bg" type="number" inputmode="numeric"></label>
+    <label>REG1回の判定G<input id="rg" type="number" inputmode="numeric"></label>
+    <button id="reset" style="width:100%;margin-top:4px">全データをリセット</button>
+  </details>
+</aside>
+<main id="grid"></main>
+<div id="ov" hidden><button id="close">閉じる</button><div id="table"></div></div>
+<script>
+const S=['1','2','3','4','V'];
+// 値はすべて分母（1/x）。順番は設定1,2,3,4,V
+const P={
+big:[299.25,291.27,281.27,268.59,253.03],reg:[496.48,471.48,442.81,409.6,372.36],bell:[7.628,7.502,7.474,7.379,7.266],
+bsui:[29.79,27.31,24.27,20.81,18.89],hazure:[65536,32768,21845.3,16384,13107.2],
+sb:[2.778,4.312,2.979,4.639,3.218],sy:[4.168,2.875,4.468,3.092,4.827],sg:[4.168,5.956,3.792,5.445,3.485],sr:[6.249,3.97,5.688,3.63,5.229],sn:[4681.143,2048,992.97,508.031,256],
+lb:[27.22,24.63,23.26,20.48,18.67],ly:[34.86,33.22,28.35,26.01,24.36],lg:[52.01,48.33,42.92,39.67,37.45],lp:[78.02,72.98,66.67,63.69,57.49],ln:[8192,2520.62,1638.4,1424.7,504.12],
+rsui:[102.4,78.96,54.8,54.8,54.8],retro:[16.155,13.495,12.469,10.707,9.506]};
+const SIDE=['sb','sy','sg','sr','sn'],LAMP=['lb','ly','lg','lp','ln'];
+const blue='#3b8cff',yel='#ffd93b',grn='#3ed67a',rain='linear-gradient(90deg,red,orange,yellow,lime,cyan,violet)';
+const NAME={big:'BIG',reg:'REG',bell:'ベル',bsui:'BIG中スイカ',rsui:'REG中スイカ',retro:'レトロサウンド',target:'レトロ対象',hazure:'BIG中ハズレ'};
+const COL={sb:['青',blue],sy:['黄',yel],sg:['緑',grn],sr:['赤','#ff4b4b'],sn:['虹',rain],lb:['青',blue],ly:['黄',yel],lg:['緑',grn],lp:['紫','#b46bff'],ln:['虹',rain]};
+SIDE.forEach(k=>NAME[k]='サイドランプ'+COL[k][0]);LAMP.forEach(k=>NAME[k]='BIG後ハイビスカスランプ'+COL[k][0]);
+const LAYOUT=['big','reg','bell','bsui','rsui','#サイドランプ',...SIDE,'#BIG後ハイビスカスランプ',...LAMP,'retro','target','hazure'];
+const ITEMS=LAYOUT.filter(k=>k[0]!=='#');
+const KEY='newking-hanahana-v';
+const fresh=()=>({start:0,now:0,bg:14,rg:10,c:{}});
+let d=fresh(),saveError=false;
+try{d=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY)))}catch(e){saveError=true}
+const $=id=>document.getElementById(id), n=k=>d.c[k]||0;
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(d));saveError=false}catch(e){saveError=true}}
+
+LAYOUT.forEach(k=>{
+  if(k[0]==='#'){const h=document.createElement('h2');h.innerHTML=k.slice(1)+(k.includes('BIG後')?'<span id="lampsum"></span>':'');$('grid').appendChild(h);return}
+  const name=NAME[k],col=COL[k]&&COL[k][1];
+  const e=document.createElement('section');e.className='c';
+  e.innerHTML=`<p>${col?'':name}<span id="r_${k}"></span></p><output id="v_${k}">0</output><div><button aria-label="${name}を1減らす">−1</button><button class="plus" aria-label="${name}を1増やす">+1</button></div>`;
+  if(col){const h=e.querySelector('p');h.className='col';h.style.background=col}
+  const [minus,plus]=e.querySelectorAll('button');
+  minus.onclick=()=>{d.c[k]=Math.max(0,n(k)-1);update()};
+  plus.onclick=()=>{d.c[k]=n(k)+1;navigator.vibrate&&navigator.vibrate(15);update()};
+  $('grid').appendChild(e);
+});
+[100,50,10,1,-100,-50,-10,-1].forEach(v=>{
+  const b=document.createElement('button');b.textContent=(v>0?'+':'−')+Math.abs(v);
+  b.onclick=()=>{d.now=Math.max(0,d.now+v);update()};$('steps').appendChild(b);
+});
+['start','now','bg','rg'].forEach(k=>$(k).oninput=()=>{d[k]=Math.max(0,parseInt($(k).value)||0);update(k)});
+
+let armed=0;
+$('reset').onclick=()=>{
+  if(!armed){$('reset').textContent='もう一度押すと消去';armed=setTimeout(()=>{armed=0;$('reset').textContent='全データをリセット'},3000);return}
+  clearTimeout(armed);armed=0;$('reset').textContent='全データをリセット';d=fresh();update();
+};
+
+function estimate(G){
+  const warn=[];
+  const ll=[0,0,0,0,0];let used=false;
+  const binom=(k,trials,label)=>{
+    const x=n(k);if(!trials&&!x)return;
+    if(x>trials){warn.push(label+'が試行回数を超えています');return}
+    used=true;P[k].forEach((q,i)=>ll[i]+=x*Math.log(1/q)+(trials-x)*Math.log(1-1/q));
+  };
+  binom('big',G,'BIG');binom('reg',G,'REG');binom('bell',G,'ベル');
+  binom('bsui',n('big')*d.bg,NAME.bsui);binom('hazure',n('big')*d.bg,NAME.hazure);
+  binom('rsui',n('reg')*d.rg,NAME.rsui);binom('retro',n('target'),'レトロ');
+  // サイド: 点灯した色の内訳で比較
+  if(SIDE.some(n)){used=true;for(let i=0;i<5;i++){
+    const total=SIDE.reduce((a,k)=>a+1/P[k][i],0);
+    SIDE.forEach(k=>ll[i]+=n(k)*Math.log(1/P[k][i]/total));
+  }}
+  // ランプ: BIG1回につき1回。色が出なかった分は白として扱う
+  const lit=LAMP.reduce((a,k)=>a+n(k),0),trials=n('big');
+  if(lit>trials)warn.push('BIG後ハイビスカスランプの合計がBIG回数を超えています');
+  else if(trials){used=true;for(let i=0;i<5;i++){
+    const any=LAMP.reduce((a,k)=>a+1/P[k][i],0);
+    LAMP.forEach(k=>ll[i]+=n(k)*Math.log(1/P[k][i]));
+    ll[i]+=(trials-lit)*Math.log(1-any);
+  }}
+  const max=Math.max(...ll),w=ll.map(v=>Math.exp(v-max)),sum=w.reduce((a,b)=>a+b);
+  return {pct:used?w.map(v=>v/sum*100):null,warn};
+}
+
+function update(typing){
+  save();
+  const G=Math.max(0,d.now-d.start);
+  ['start','now','bg','rg'].forEach(k=>{if(k!==typing)$(k).value=d[k]});
+  const sideSum=SIDE.reduce((a,k)=>a+n(k),0);
+  const base={big:G,reg:G,bell:G,bsui:n('big')*d.bg,hazure:n('big')*d.bg,rsui:n('reg')*d.rg,retro:n('target')};
+  LAMP.forEach(k=>base[k]=n('big'));
+  ITEMS.forEach(k=>{
+    $('v_'+k).textContent=n(k);
+    let t='';
+    if(SIDE.includes(k))t=sideSum?Math.round(n(k)/sideSum*100)+'%':'';
+    else if(k in base)t=n(k)&&base[k]?'1/'+(base[k]/n(k)).toFixed(1):'';
+    $('r_'+k).textContent=t;
+  });
+  const lit=LAMP.reduce((a,k)=>a+n(k),0);
+  $('lampsum').textContent='合算 '+(lit&&n('big')?'1/'+(n('big')/lit).toFixed(2):'-');
+  if(!$('ov').hidden)table();
+  const bonus=n('big')+n('reg');
+  $('total').textContent=`総${G}G　合算 ${bonus&&G?'1/'+(G/bonus).toFixed(1):'-'}`;
+  const {pct,warn}=estimate(G);
+  $('result').innerHTML=S.map((s,i)=>`<div class="row"><span>${s}</span><span class="bar"><i style="width:${pct?pct[i]:0}%"></i></span><b>${pct?pct[i].toFixed(1)+'%':'-'}</b></div>`).join('');
+  if(d.now<d.start)warn.push('現在Gが開始Gより小さいです');
+  if(saveError)warn.push('このブラウザでは保存できません');
+  $('msg').textContent=warn.join(' / ');
+}
+// 一覧: 現在値（出現率）に最も近い設定の列を色付け
+function table(){
+  const G=Math.max(0,d.now-d.start),side=SIDE.reduce((a,k)=>a+n(k),0),lit=LAMP.reduce((a,k)=>a+n(k),0),big=n('big');
+  const row=(name,cnt,trials,den,share)=>{
+    const rate=cnt&&trials?cnt/trials:0;
+    const diff=den.map(x=>Math.abs(rate-1/x)),min=Math.min(...diff);
+    const now=!rate?'-':share?(rate*100).toFixed(1)+'%':'1/'+(1/rate).toFixed(1);
+    return `<tr><td>${name}</td><th>${now}</th>`+den.map((x,i)=>`<td class="${rate&&diff[i]===min?'near':''}">${share?(100/x).toFixed(x>100?2:1)+'%':'1/'+x.toFixed(x<10?3:1)}</td>`).join('')+'</tr>';
+  };
+  const trials={big:G,reg:G,bell:G,bsui:big*d.bg,hazure:big*d.bg,rsui:n('reg')*d.rg,retro:n('target')};
+  let h='<table><tr><th>項目</th><th>現在</th>'+S.map(x=>`<th>設定${x}</th>`).join('')+'</tr>';
+  ITEMS.filter(k=>k!=='target').forEach(k=>{
+    if(SIDE.includes(k))h+=row(NAME[k],n(k),side,P[k],true);
+    else if(LAMP.includes(k)){
+      h+=row(NAME[k],n(k),big,P[k]);
+      if(k==='ln')h+=row('BIG後ランプ合算',lit,big,S.map((_,i)=>1/LAMP.reduce((a,c)=>a+1/P[c][i],0)));
+    }else h+=row(NAME[k],n(k),trials[k],P[k]);
+  });
+  $('table').innerHTML=h+'</table>';
+}
+$('show').onclick=()=>{table();$('ov').hidden=false};
+$('close').onclick=()=>{$('ov').hidden=true};
+update();
+</script>
+</body>
+</html>
