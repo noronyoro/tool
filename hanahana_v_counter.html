@@ -22,7 +22,6 @@ td,th{border-bottom:1px solid #303966;padding:3px;text-align:right;white-space:n
 td:first-child,th:first-child{text-align:left}
 td.near{background:#e0336b;font-weight:700}
 button{border:0;border-radius:6px;background:#303966;color:#fff;font:700 15px system-ui;min-height:30px}
-button:active{filter:brightness(.7)}
 .games{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 input{width:100%;font-size:17px;padding:2px 4px;background:#080b1a;color:#fff;border:1px solid #47518a;border-radius:6px}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
@@ -41,8 +40,8 @@ details label{display:block;margin-top:3px}
 @media (orientation:portrait){body{flex-direction:column}aside{width:100%}main{grid-template-columns:repeat(3,1fr);grid-template-rows:none}}
 select{font-size:14px;background:#080b1a;color:#fff;border:1px solid #47518a;border-radius:6px;padding:2px}
 #bigbell{grid-column:span 2;font-size:24px;background:#e0336b}
-.up,.up button{animation:up 1s ease-out}
-.down,.down button{animation:down 1s ease-out}
+.up{animation:up 1s ease-out}
+.down{animation:down 1s ease-out}
 @keyframes up{0%,40%{background-color:#0b7a3b}}
 @keyframes down{0%,40%{background-color:#b3202a}}
 @media (orientation:portrait){#bigbell{grid-column:1/-1;min-height:64px}}
@@ -59,12 +58,12 @@ select{font-size:14px;background:#080b1a;color:#fff;border:1px solid #47518a;bor
   <label>確定 <select id="min"><option value="1">指定なし</option><option value="2">設定2以上</option><option value="3">設定3以上</option><option value="4">設定4以上</option><option value="5">設定V</option></select></label>
   <div id="result"></div>
   <button id="show">設定差一覧</button>
+  <button id="reset" style="width:100%;flex:none">全データをリセット</button>
   <div id="msg"></div>
   <details>
-    <summary>設定・リセット</summary>
+    <summary>判定ゲーム数の設定</summary>
     <label>BIG1回の判定G<input id="bg" type="number" inputmode="numeric"></label>
     <label>REG1回の判定G<input id="rg" type="number" inputmode="numeric"></label>
-    <button id="reset" style="width:100%;margin-top:4px">全データをリセット</button>
   </details>
 </aside>
 <main id="grid"></main>
@@ -112,7 +111,7 @@ LAYOUT.forEach(k=>{
 ['start','now','bg','rg'].forEach(k=>$(k).oninput=()=>{d[k]=Math.max(0,parseInt($(k).value)||0);update(k)});
 
 const bell=document.createElement('button');bell.id='bigbell';bell.textContent='ベル +1';
-bell.onclick=()=>{d.c.bell=n('bell')+1;flash(bell);flash($('c_bell'));update()};$('grid').appendChild(bell);
+bell.onclick=()=>{d.c.bell=n('bell')+1;flash($('c_bell'));update()};$('grid').appendChild(bell);
 $('min').onchange=()=>{d.min=+$('min').value;update()};
 
 let armed=0;
