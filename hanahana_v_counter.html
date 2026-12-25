@@ -77,6 +77,8 @@ bsui:[29.79,27.31,24.27,20.81,18.89],hazure:[65536,32768,21845.3,16384,13107.2],
 sb:[2.778,4.312,2.979,4.639,3.218],sy:[4.168,2.875,4.468,3.092,4.827],sg:[4.168,5.956,3.792,5.445,3.485],sr:[6.249,3.97,5.688,3.63,5.229],sn:[4681.143,2048,992.97,508.031,256],
 lb:[27.22,24.63,23.26,20.48,18.67],ly:[34.86,33.22,28.35,26.01,24.36],lg:[52.01,48.33,42.92,39.67,37.45],lp:[78.02,72.98,66.67,63.69,57.49],ln:[8192,2520.62,1638.4,1424.7,504.12],
 rsui:[102.4,78.96,54.8,54.8,54.8],retro:[16.155,13.495,12.469,10.707,9.506]};
+// 小数点以下の桁数（設定差の元データに合わせる。サイドランプは%表示の桁数）
+const DEC={big:2,reg:2,bell:3,bsui:2,rsui:2,retro:3,hazure:1,sb:1,sy:1,sg:1,sr:1,sn:2,lb:2,ly:2,lg:2,lp:2,ln:2};
 const SIDE=['sb','sy','sg','sr','sn'],LAMP=['lb','ly','lg','lp','ln'];
 const blue='#3b8cff',yel='#ffd93b',grn='#3ed67a',rain='linear-gradient(90deg,red,orange,yellow,lime,cyan,violet)';
 const NAME={big:'BIG',reg:'REG',bell:'ベル',bsui:'BIG中スイカ',rsui:'REG中スイカ',retro:'レトロサウンド',target:'レトロ対象',hazure:'BIG中ハズレ'};
@@ -162,15 +164,15 @@ function update(typing){
   ITEMS.forEach(k=>{
     $('v_'+k).textContent=n(k);
     let t='';
-    if(SIDE.includes(k))t=sideSum?Math.round(n(k)/sideSum*100)+'%':'';
-    else if(k in base)t=n(k)&&base[k]?'1/'+(base[k]/n(k)).toFixed(1):'';
+    if(SIDE.includes(k))t=sideSum?(n(k)/sideSum*100).toFixed(DEC[k])+'%':'';
+    else if(k in base)t=n(k)&&base[k]?'1/'+(base[k]/n(k)).toFixed(DEC[k]):'';
     $('r_'+k).textContent=t;
   });
   const lit=LAMP.reduce((a,k)=>a+n(k),0);
   $('lampsum').textContent='合算 '+(lit&&n('big')?'1/'+(n('big')/lit).toFixed(2):'-');
   if(!$('ov').hidden)table();
   const bonus=n('big')+n('reg');
-  $('total').textContent=`総${G}G　合算 ${bonus&&G?'1/'+(G/bonus).toFixed(1):'-'}`;
+  $('total').textContent=`総${G}G　合算 ${bonus&&G?'1/'+(G/bonus).toFixed(2):'-'}`;
   const {pct,warn}=estimate(G);
   $('result').innerHTML=S.map((s,i)=>`<div class="row"><span>${s}</span><span class="bar"><i style="width:${pct?pct[i]:0}%"></i></span><b>${pct?pct[i].toFixed(1)+'%':'-'}</b></div>`).join('');
   if(d.now<d.start)warn.push('現在Gが開始Gより小さいです');
@@ -180,20 +182,20 @@ function update(typing){
 // 一覧: 現在値（出現率）に最も近い設定の列を色付け
 function table(){
   const G=Math.max(0,d.now-d.start),side=SIDE.reduce((a,k)=>a+n(k),0),lit=LAMP.reduce((a,k)=>a+n(k),0),big=n('big');
-  const row=(name,cnt,trials,den,share)=>{
+  const row=(name,cnt,trials,den,share,dec=2)=>{
     const rate=cnt&&trials?cnt/trials:0;
     const diff=den.map(x=>Math.abs(rate-1/x)),min=Math.min(...diff);
-    const now=!rate?'-':share?(rate*100).toFixed(1)+'%':'1/'+(1/rate).toFixed(1);
-    return `<tr><td>${name}</td><th>${now}</th>`+den.map((x,i)=>`<td class="${rate&&diff[i]===min?'near':''}">${share?(100/x).toFixed(x>100?2:1)+'%':'1/'+x.toFixed(x<10?3:1)}</td>`).join('')+'</tr>';
+    const now=!rate?'-':share?(rate*100).toFixed(dec)+'%':'1/'+(1/rate).toFixed(dec);
+    return `<tr><td>${name}</td><th>${now}</th>`+den.map((x,i)=>`<td class="${rate&&diff[i]===min?'near':''}">${share?(100/x).toFixed(dec)+'%':'1/'+x.toFixed(dec)}</td>`).join('')+'</tr>';
   };
   const trials={big:G,reg:G,bell:G,bsui:big*d.bg,hazure:big*d.bg,rsui:n('reg')*d.rg,retro:n('target')};
   let h='<table><tr><th>項目</th><th>現在</th>'+S.map(x=>`<th>設定${x}</th>`).join('')+'</tr>';
   ITEMS.filter(k=>k!=='target').forEach(k=>{
-    if(SIDE.includes(k))h+=row(NAME[k],n(k),side,P[k],true);
+    if(SIDE.includes(k))h+=row(NAME[k],n(k),side,P[k],true,DEC[k]);
     else if(LAMP.includes(k)){
       if(k==='lb')h+=row('BIG後ランプ合算',lit,big,S.map((_,i)=>1/LAMP.reduce((a,c)=>a+1/P[c][i],0)));
-      h+=row(NAME[k],n(k),big,P[k]);
-    }else h+=row(NAME[k],n(k),trials[k],P[k]);
+      h+=row(NAME[k],n(k),big,P[k],false,DEC[k]);
+    }else h+=row(NAME[k],n(k),trials[k],P[k],false,DEC[k]);
     if(k==='reg')h+=row('合算',big+n('reg'),G,S.map((_,i)=>1/(1/P.big[i]+1/P.reg[i])));
   });
   $('table').innerHTML=h+'</table>';
