@@ -172,7 +172,7 @@ function update(typing){
   $('lampsum').textContent='合算 '+(lit&&n('big')?'1/'+(n('big')/lit).toFixed(2):'-');
   if(!$('ov').hidden)table();
   const bonus=n('big')+n('reg');
-  $('total').textContent=`総${G}G　合算 ${bonus&&G?'1/'+(G/bonus).toFixed(2):'-'}`;
+  $('total').textContent=`総${G}G　ボーナス合算 ${bonus&&G?'1/'+(G/bonus).toFixed(2):'-'}`;
   const {pct,warn}=estimate(G);
   $('result').innerHTML=S.map((s,i)=>`<div class="row"><span>${s}</span><span class="bar"><i style="width:${pct?pct[i]:0}%"></i></span><b>${pct?pct[i].toFixed(1)+'%':'-'}</b></div>`).join('');
   if(d.now<d.start)warn.push('現在Gが開始Gより小さいです');
@@ -193,10 +193,10 @@ function table(){
   ITEMS.filter(k=>k!=='target').forEach(k=>{
     if(SIDE.includes(k))h+=row(NAME[k],n(k),side,P[k],true,DEC[k]);
     else if(LAMP.includes(k)){
-      if(k==='lb')h+=row('BIG後ランプ合算',lit,big,S.map((_,i)=>1/LAMP.reduce((a,c)=>a+1/P[c][i],0)));
+      if(k==='lb')h+=row('BIG後ハイビスカスランプ合算',lit,big,S.map((_,i)=>1/LAMP.reduce((a,c)=>a+1/P[c][i],0)));
       h+=row(NAME[k],n(k),big,P[k],false,DEC[k]);
     }else h+=row(NAME[k],n(k),trials[k],P[k],false,DEC[k]);
-    if(k==='reg')h+=row('合算',big+n('reg'),G,S.map((_,i)=>1/(1/P.big[i]+1/P.reg[i])));
+    if(k==='reg')h+=row('ボーナス合算',big+n('reg'),G,S.map((_,i)=>1/(1/P.big[i]+1/P.reg[i])));
   });
   $('table').innerHTML=h+'</table>';
 }
