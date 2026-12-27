@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ニューキングハナハナV カウンター</title>
+<title>ハナハナ カウンター</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 input{-webkit-user-select:text;user-select:text}
@@ -14,9 +14,10 @@ main{flex:1;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:
 h2{grid-column:1/-1;font-size:11px;line-height:14px;display:flex;gap:10px}
 .c p.col{justify-content:center;border-radius:4px;min-height:15px}
 .c p.col span{color:#000;font-size:11px;font-weight:700}
-#ov{position:fixed;inset:0;background:#10142b;overflow:auto;padding:8px max(8px,env(safe-area-inset-right)) 8px max(8px,env(safe-area-inset-left));z-index:2}
-#ov[hidden]{display:none}
-#ov button{position:sticky;top:0;width:100%}
+#ov,#set{position:fixed;inset:0;background:#10142b;overflow:auto;padding:8px max(8px,env(safe-area-inset-right)) 8px max(8px,env(safe-area-inset-left));z-index:2}
+#ov[hidden],#set[hidden],#rgl[hidden]{display:none}
+#set label{display:block;margin-top:10px}
+#ov button,#set button{position:sticky;top:0;width:100%}
 table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
 td,th{border-bottom:1px solid #303966;padding:3px;text-align:right;white-space:nowrap}
 td:first-child,th:first-child{text-align:left}
@@ -36,7 +37,6 @@ input{width:100%;font-size:17px;padding:2px 4px;background:#080b1a;color:#fff;bo
 .c output{font:800 22px/1 system-ui;text-align:center}
 .c div{display:grid;grid-template-columns:1fr 2fr;gap:3px;flex:1}
 .plus{background:#4652a0;font-size:18px}
-details label{display:block;margin-top:3px}
 @media (orientation:portrait){body{flex-direction:column}aside{width:100%}main{grid-template-columns:repeat(3,1fr);grid-template-rows:none}}
 select{font-size:14px;background:#080b1a;color:#fff;border:1px solid #47518a;border-radius:6px;padding:2px}
 #bigbell{grid-column:span 2;font-size:24px;background:#4652a0}
@@ -49,53 +49,62 @@ select{font-size:14px;background:#080b1a;color:#fff;border:1px solid #47518a;bor
 </head>
 <body>
 <aside>
+  <select id="machine"><option value="nk">ニューキングハナハナV</option><option value="hh">ハナハナホウオウ～天翔～</option></select>
   <div class="games">
     <label>開始G<input id="start" type="number" inputmode="numeric" min="0"></label>
     <label>現在G<input id="now" type="number" inputmode="numeric" min="0"></label>
   </div>
   <div class="steps" id="steps"></div>
   <div id="total"></div>
-  <label>確定 <select id="min"><option value="1">指定なし</option><option value="2">設定2以上</option><option value="3">設定3以上</option><option value="4">設定4以上</option><option value="5">設定V</option></select></label>
+  <label>確定 <select id="min"></select></label>
   <div id="result"></div>
   <button id="show">設定差一覧</button>
   <button id="reset" style="width:100%;flex:none">全データをリセット</button>
   <div id="msg"></div>
-  <details>
-    <summary>判定ゲーム数の設定</summary>
-    <label>BIG1回の判定G<input id="bg" type="number" inputmode="numeric"></label>
-    <label>REG1回の判定G<input id="rg" type="number" inputmode="numeric"></label>
-  </details>
+  <button id="openset" style="flex:none">判定ゲーム数の設定</button>
 </aside>
 <main id="grid"></main>
+<div id="set" hidden><button id="setclose">閉じる</button>
+  <label>BIG1回の判定G<input id="bg" type="number" inputmode="numeric"></label>
+  <label id="rgl">REG1回の判定G<input id="rg" type="number" inputmode="numeric"></label>
+</div>
 <div id="ov" hidden><button id="close">閉じる</button><div id="table"></div></div>
 <script>
-const S=['1','2','3','4','V'];
-// 値はすべて分母（1/x）。順番は設定1,2,3,4,V
-const P={
-big:[299.25,291.27,281.27,268.59,253.03],reg:[496.48,471.48,442.81,409.6,372.36],bell:[7.628,7.502,7.474,7.379,7.266],
+// 値はすべて分母（1/x）。decは小数点以下の桁数（サイドランプは%表示の桁数）
+const MACHINES={
+nk:{S:['1','2','3','4','V'],key:'newking-hanahana-v',bg:14,lamp:'BIG後ハイビスカスランプ',lp:['紫','#b46bff'],
+P:{big:[299.25,291.27,281.27,268.59,253.03],reg:[496.48,471.48,442.81,409.6,372.36],bell:[7.628,7.502,7.474,7.379,7.266],
 bsui:[29.79,27.31,24.27,20.81,18.89],hazure:[65536,32768,21845.3,16384,13107.2],
 sb:[2.778,4.312,2.979,4.639,3.218],sy:[4.168,2.875,4.468,3.092,4.827],sg:[4.168,5.956,3.792,5.445,3.485],sr:[6.249,3.97,5.688,3.63,5.229],sn:[4681.143,2048,992.97,508.031,256],
 lb:[27.22,24.63,23.26,20.48,18.67],ly:[34.86,33.22,28.35,26.01,24.36],lg:[52.01,48.33,42.92,39.67,37.45],lp:[78.02,72.98,66.67,63.69,57.49],ln:[8192,2520.62,1638.4,1424.7,504.12],
-rsui:[102.4,78.96,54.8,54.8,54.8],retro:[16.155,13.495,12.469,10.707,9.506]};
-// 小数点以下の桁数（設定差の元データに合わせる。サイドランプは%表示の桁数）
-const DEC={big:2,reg:2,bell:3,bsui:2,rsui:2,retro:3,hazure:1,sb:1,sy:1,sg:1,sr:1,sn:2,lb:2,ly:2,lg:2,lp:2,ln:2};
+rsui:[102.4,78.96,54.8,54.8,54.8],retro:[16.155,13.495,12.469,10.707,9.506]},
+DEC:{big:2,reg:2,bell:3,bsui:2,rsui:2,retro:3,hazure:1,sb:1,sy:1,sg:1,sr:1,sn:2,lb:2,ly:2,lg:2,lp:2,ln:2}},
+hh:{S:['1','2','3','4','5','6'],key:'hanahana-houou',bg:24,lamp:'BIG後トップパネル',lp:['赤','#ff4b4b'],
+P:{big:[297,284,273,262,249,236],reg:[496,458,425,397,366,337],bell:[7.5,7.45,7.4,7.35,7.298,7.22],
+bsui:[47.127,42.864,39.667,36.991,34.707,31.266],hazure:[65536,32768,21845.33,16384,13107.2,10922.67],
+sb:[2.778,4.312,2.979,4.639,3.218,4.031],sy:[4.168,2.875,4.468,3.092,4.827,4.031],sg:[4.168,5.956,3.792,5.445,3.485,4.031],sr:[6.249,3.97,5.688,3.63,5.229,4.031],sn:[4681.143,2048,992.97,508.031,256,128],
+lb:[27.22,24.63,23.26,20.48,18.67,17.34],ly:[34.86,33.22,28.35,26.01,24.36,22.22],lg:[52.01,48.33,42.92,39.67,37.45,32.56],lp:[78.02,72.98,66.67,63.69,57.49,52.85],ln:[8192,2520.62,1638.4,1424.7,504.12,252.06],
+retro:[16.155,13.495,12.469,10.707,9.506,7.734]},
+DEC:{big:0,reg:0,bell:3,bsui:3,retro:3,hazure:2,sb:1,sy:1,sg:1,sr:1,sn:2,lb:2,ly:2,lg:2,lp:2,ln:2}}};
+let M,S,P,DEC,ITEMS,machine='nk';
 const SIDE=['sb','sy','sg','sr','sn'],LAMP=['lb','ly','lg','lp','ln'];
 const blue='#3b8cff',yel='#ffd93b',grn='#3ed67a',rain='linear-gradient(90deg,red,orange,yellow,lime,cyan,violet)';
 const NAME={big:'BIG',reg:'REG',bell:'ベル',bsui:'BIG中スイカ',rsui:'REG中スイカ',retro:'レトロサウンド',target:'レトロ対象',hazure:'BIG中ハズレ'};
 const COL={sb:['青',blue],sy:['黄',yel],sg:['緑',grn],sr:['赤','#ff4b4b'],sn:['虹',rain],lb:['青',blue],ly:['黄',yel],lg:['緑',grn],lp:['紫','#b46bff'],ln:['虹',rain]};
-SIDE.forEach(k=>NAME[k]='サイドランプ'+COL[k][0]);LAMP.forEach(k=>NAME[k]='BIG後ハイビスカスランプ'+COL[k][0]);
-const LAYOUT=['big','reg','bell','bsui','rsui','#サイドランプ',...SIDE,'#BIG後ハイビスカスランプ',...LAMP,'retro','target','hazure'];
-const ITEMS=LAYOUT.filter(k=>k[0]!=='#');
-const KEY='newking-hanahana-v';
-const fresh=()=>({start:0,now:0,min:1,bg:14,rg:10,c:{}});
-let d=fresh(),saveError=false;
-try{d=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY)))}catch(e){saveError=true}
+SIDE.forEach(k=>NAME[k]='サイドランプ'+COL[k][0]);
+const fresh=()=>({start:0,now:0,min:1,bg:M.bg,rg:10,c:{}});
+let d,saveError=false;
 const $=id=>document.getElementById(id), n=k=>d.c[k]||0;
 
-function save(){try{localStorage.setItem(KEY,JSON.stringify(d));saveError=false}catch(e){saveError=true}}
+function save(){try{localStorage.setItem(M.key,JSON.stringify(d));saveError=false}catch(e){saveError=true}}
 
+function build(){
+const LAYOUT=['big','reg','bell','bsui',P.rsui?'rsui':'_','#サイドランプ',...SIDE,'#'+M.lamp,...LAMP,'retro','target','hazure'];
+ITEMS=LAYOUT.filter(k=>k[0]!=='#'&&k!=='_');
+$('grid').innerHTML='';
 LAYOUT.forEach(k=>{
-  if(k[0]==='#'){const h=document.createElement('h2');h.innerHTML=k.slice(1)+(k.includes('BIG後')?'<span id="lampsum"></span>':'');$('grid').appendChild(h);return}
+  if(k==='_'){$('grid').appendChild(document.createElement('div'));return}
+  if(k[0]==='#'){const h=document.createElement('h2');h.innerHTML=k.slice(1)+(k==='#'+M.lamp?'<span id="lampsum"></span>':'');$('grid').appendChild(h);return}
   const name=NAME[k],col=COL[k]&&COL[k][1];
   const e=document.createElement('section');e.className='c';
   e.innerHTML=`<p>${col?'':name}<span id="r_${k}"></span></p><output id="v_${k}">0</output><div><button aria-label="${name}を1減らす">−1</button><button class="plus" aria-label="${name}を1増やす">+1</button></div>`;
@@ -106,14 +115,27 @@ LAYOUT.forEach(k=>{
   plus.onclick=()=>{d.c[k]=n(k)+1;flash(e);update()};
   $('grid').appendChild(e);
 });
+const bell=document.createElement('button');bell.id='bigbell';bell.textContent='ベル +1';
+bell.onclick=()=>{d.c.bell=n('bell')+1;flash($('c_bell'));update()};$('grid').appendChild(bell);
+$('min').innerHTML='<option value="1">指定なし</option>'+S.slice(1).map((x,i)=>`<option value="${i+2}">設定${x}${x==='V'||x==='6'?'':'以上'}</option>`).join('');
+$('rgl').hidden=!P.rsui;
+}
+function select(id){
+  machine=MACHINES[id]?id:'nk';M=MACHINES[machine];({S,P,DEC}=M);
+  LAMP.forEach(k=>NAME[k]=M.lamp+(k==='lp'?M.lp:COL[k])[0]);COL.lp=M.lp;
+  d=fresh();
+  try{d=Object.assign(d,JSON.parse(localStorage.getItem(M.key)));localStorage.setItem('hanahana-machine',machine)}catch(e){saveError=true}
+  $('machine').value=machine;build();update();
+}
 [100,10,1,-100,-10,-1].forEach(v=>{
   const b=document.createElement('button');b.textContent=(v>0?'+':'−')+Math.abs(v);
   b.onclick=()=>{d.now=Math.max(0,d.now+v);update()};$('steps').appendChild(b);
 });
 ['start','now','bg','rg'].forEach(k=>$(k).oninput=()=>{d[k]=Math.max(0,parseInt($(k).value)||0);update(k)});
 
-const bell=document.createElement('button');bell.id='bigbell';bell.textContent='ベル +1';
-bell.onclick=()=>{d.c.bell=n('bell')+1;flash($('c_bell'));update()};$('grid').appendChild(bell);
+$('machine').onchange=()=>select($('machine').value);
+$('openset').onclick=()=>{$('set').hidden=false};
+$('setclose').onclick=()=>{$('set').hidden=true};
 $('min').onchange=()=>{d.min=+$('min').value;update()};
 
 let armed=0;
@@ -127,7 +149,7 @@ function flash(e,cls='up'){e.classList.remove('up','down');void e.offsetWidth;e.
 
 function estimate(G){
   const warn=[];
-  const ll=[0,0,0,0,0];let used=false;
+  const ll=S.map(()=>0);let used=false;
   const binom=(k,trials,label)=>{
     const x=n(k);if(!trials&&!x)return;
     if(x>trials){warn.push(label+'が試行回数を超えています');return}
@@ -135,16 +157,16 @@ function estimate(G){
   };
   binom('big',G,'BIG');binom('reg',G,'REG');binom('bell',G,'ベル');
   binom('bsui',n('big')*d.bg,NAME.bsui);binom('hazure',n('big')*d.bg,NAME.hazure);
-  binom('rsui',n('reg')*d.rg,NAME.rsui);binom('retro',n('target'),'レトロ');
+  if(P.rsui)binom('rsui',n('reg')*d.rg,NAME.rsui);binom('retro',n('target'),'レトロ');
   // サイド: 点灯した色の内訳で比較
-  if(SIDE.some(n)){used=true;for(let i=0;i<5;i++){
+  if(SIDE.some(n)){used=true;for(let i=0;i<S.length;i++){
     const total=SIDE.reduce((a,k)=>a+1/P[k][i],0);
     SIDE.forEach(k=>ll[i]+=n(k)*Math.log(1/P[k][i]/total));
   }}
   // ランプ: BIG1回につき1回。色が出なかった分は白として扱う
   const lit=LAMP.reduce((a,k)=>a+n(k),0),trials=n('big');
-  if(lit>trials)warn.push('BIG後ハイビスカスランプの合計がBIG回数を超えています');
-  else if(trials){used=true;for(let i=0;i<5;i++){
+  if(lit>trials)warn.push(M.lamp+'の合計がBIG回数を超えています');
+  else if(trials){used=true;for(let i=0;i<S.length;i++){
     const any=LAMP.reduce((a,k)=>a+1/P[k][i],0);
     LAMP.forEach(k=>ll[i]+=n(k)*Math.log(1/P[k][i]));
     ll[i]+=(trials-lit)*Math.log(1-any);
@@ -172,7 +194,7 @@ function update(typing){
   $('lampsum').textContent='合算 '+(lit&&n('big')?'1/'+(n('big')/lit).toFixed(2):'-');
   if(!$('ov').hidden)table();
   const bonus=n('big')+n('reg');
-  $('total').textContent=`総${G}G　ボーナス合算 ${bonus&&G?'1/'+(G/bonus).toFixed(2):'-'}`;
+  $('total').textContent=`総${G}G　ボーナス合算 ${bonus&&G?'1/'+(G/bonus).toFixed(DEC.big):'-'}`;
   const {pct,warn}=estimate(G);
   $('result').innerHTML=S.map((s,i)=>`<div class="row"><span>${s}</span><span class="bar"><i style="width:${pct?pct[i]:0}%"></i></span><b>${pct?pct[i].toFixed(1)+'%':'-'}</b></div>`).join('');
   if(d.now<d.start)warn.push('現在Gが開始Gより小さいです');
@@ -193,16 +215,18 @@ function table(){
   ITEMS.filter(k=>k!=='target').forEach(k=>{
     if(SIDE.includes(k))h+=row(NAME[k],n(k),side,P[k],true,DEC[k]);
     else if(LAMP.includes(k)){
-      if(k==='lb')h+=row('BIG後ハイビスカスランプ合算',lit,big,S.map((_,i)=>1/LAMP.reduce((a,c)=>a+1/P[c][i],0)));
+      if(k==='lb')h+=row(M.lamp+'合算',lit,big,S.map((_,i)=>1/LAMP.reduce((a,c)=>a+1/P[c][i],0)));
       h+=row(NAME[k],n(k),big,P[k],false,DEC[k]);
     }else h+=row(NAME[k],n(k),trials[k],P[k],false,DEC[k]);
-    if(k==='reg')h+=row('ボーナス合算',big+n('reg'),G,S.map((_,i)=>1/(1/P.big[i]+1/P.reg[i])));
+    if(k==='reg')h+=row('ボーナス合算',big+n('reg'),G,S.map((_,i)=>1/(1/P.big[i]+1/P.reg[i])),false,DEC.big);
   });
   $('table').innerHTML=h+'</table>';
 }
 $('show').onclick=()=>{table();$('ov').hidden=false};
 $('close').onclick=()=>{$('ov').hidden=true};
-update();
+let last='nk';
+try{last=localStorage.getItem('hanahana-machine')||'nk'}catch(e){}
+select(last);
 </script>
 </body>
 </html>
